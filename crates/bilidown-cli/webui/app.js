@@ -1,5 +1,5 @@
 const $ = (selector) => document.querySelector(selector);
-const PAGES = ['streamers', 'sessions', 'logs', 'settings'];
+const PAGES = ['streamers', 'sessions', 'logs', 'login', 'settings'];
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -62,6 +62,8 @@ function route() {
   if (active === 'sessions') { $('#session-detail').classList.add('hidden'); loadSessions().catch(showError); }
   if (active === 'logs') { connectLogs(); startStats(); }
   else { disconnectLogs(); stopStats(); }
+  if (active === 'login') loadLoginStatus().catch(showError);
+  else stopQrPolling();
   if (active === 'settings') loadSettings().catch(showError);
 }
 
@@ -479,6 +481,203 @@ async function saveSettings() {
   } catch (error) { showError(error); }
 }
 
+// ---------------- Bilibili login ----------------
+let qrPollTimer = null;
+let smsSessionId = null;
+
+function stopQrPolling() {
+  if (qrPollTimer) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
+  }
+}
+
+async function loadLoginStatus() {
+  const data = await api('/v1/bilibili/login/status');
+  $('#login-status').textContent = data.configured
+    ? `已登录，凭据文件：${data.cookie_file}`
+    : `未登录或凭据无效（${data.cookie_file}）`;
+}
+
+function switchLoginTab(tab) {
+  document.querySelectorAll('#login-tabs [data-login-tab]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.loginTab === tab);
+  });
+  ['qr', 'browser', 'password', 'sms', 'web', 'webqr'].forEach((name) => {
+    const panel = $('#login-panel-' + name);
+    if (panel) panel.classList.toggle('hidden', name !== tab);
+  });
+}
+
+async function startQrLogin(kind) {
+  stopQrPolling();
+  const isBrowser = kind === 'browser';
+  const result = isBrowser ? $('#browser-result') : $('#qr-result');
+  const svgEl = isBrowser ? null : $('#qr-svg');
+  const linkEl = isBrowser ? $('#browser-link') : $('#qr-link');
+  const statusEl = isBrowser ? $('#browser-status') : $('#qr-status');
+  try {
+    const data = await api('/v1/bilibili/login/qrcode', { method: 'POST' });
+    result.classList.remove('hidden');
+    if (svgEl) svgEl.innerHTML = data.qr_svg;
+    linkEl.href = data.url;
+    linkEl.textContent = data.url;
+    statusEl.textContent = '等待扫码并确认…';
+    const sessionId = data.session_id;
+    qrPollTimer = setInterval(async () => {
+      try {
+        const stateInfo = await api('/v1/bilibili/login/qrcode/' + encodeURIComponent(sessionId));
+        if (stateInfo.status === 'pending') {
+          statusEl.textContent = stateInfo.message || '等待扫码并确认…';
+          return;
+        }
+        stopQrPolling();
+        if (stateInfo.status === 'success') {
+          statusEl.textContent = `登录成功，凭据已保存：${stateInfo.credential_file}`;
+          toast('B 站登录成功');
+          await loadLoginStatus();
+        } else {
+          statusEl.textContent = `登录失败：${stateInfo.message || '未知错误'}`;
+        }
+      } catch (error) {
+        stopQrPolling();
+        statusEl.textContent = `查询登录状态失败：${error.message}`;
+      }
+    }, 1500);
+  } catch (error) {
+    result.classList.remove('hidden');
+    statusEl.textContent = `生成登录信息失败：${error.message}`;
+  }
+}
+
+async function submitPasswordLogin() {
+  const username = $('#login-username').value.trim();
+  const password = $('#login-password').value;
+  const statusEl = $('#password-status');
+  if (!username || !password) {
+    statusEl.textContent = '请输入账号和密码';
+    return;
+  }
+  statusEl.textContent = '登录中…';
+  try {
+    const data = await api('/v1/bilibili/login/password', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+    statusEl.textContent = `登录成功，凭据已保存：${data.credential_file}`;
+    $('#login-password').value = '';
+    toast('B 站登录成功');
+    await loadLoginStatus();
+  } catch (error) {
+    statusEl.textContent = `登录失败：${error.message}`;
+  }
+}
+
+function applySmsStep(data) {
+  $('#sms-status').textContent = data.message || data.status;
+  if (data.status === 'need_recaptcha') {
+    $('#sms-captcha').classList.remove('hidden');
+    $('#sms-code-wrap').classList.add('hidden');
+    if (data.recaptcha_url) {
+      $('#sms-recaptcha-link').href = data.recaptcha_url;
+      $('#sms-recaptcha-link').textContent = data.recaptcha_url;
+    }
+  } else if (data.status === 'sms_sent') {
+    $('#sms-captcha').classList.add('hidden');
+    $('#sms-code-wrap').classList.remove('hidden');
+  }
+}
+
+async function smsSend() {
+  const phone = Number($('#sms-phone').value);
+  const country_code = Number($('#sms-country').value || 86);
+  if (!phone) {
+    toast('请输入手机号', true);
+    return;
+  }
+  $('#sms-status').textContent = '发送中…';
+  try {
+    const data = await api('/v1/bilibili/login/sms/start', {
+      method: 'POST',
+      body: JSON.stringify({ phone, country_code }),
+    });
+    smsSessionId = data.session_id;
+    applySmsStep(data);
+  } catch (error) {
+    $('#sms-status').textContent = `发送验证码失败：${error.message}`;
+  }
+}
+
+async function smsSubmitCaptcha() {
+  if (!smsSessionId) return;
+  const challenge = $('#sms-challenge').value.trim();
+  const validate = $('#sms-validate').value.trim();
+  if (!challenge || !validate) {
+    toast('请输入 challenge 和 validate', true);
+    return;
+  }
+  $('#sms-status').textContent = '提交验证中…';
+  try {
+    const data = await api(`/v1/bilibili/login/sms/${encodeURIComponent(smsSessionId)}/recaptcha`, {
+      method: 'POST',
+      body: JSON.stringify({ challenge, validate }),
+    });
+    applySmsStep(data);
+  } catch (error) {
+    $('#sms-status').textContent = `提交滑块验证失败：${error.message}`;
+  }
+}
+
+async function smsSubmitLogin() {
+  if (!smsSessionId) return;
+  const code = Number($('#sms-code').value);
+  if (!code) {
+    toast('请输入短信验证码', true);
+    return;
+  }
+  $('#sms-status').textContent = '登录中…';
+  try {
+    const data = await api(`/v1/bilibili/login/sms/${encodeURIComponent(smsSessionId)}/login`, {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    });
+    $('#sms-status').textContent = `登录成功，凭据已保存：${data.credential_file}`;
+    $('#sms-code-wrap').classList.add('hidden');
+    $('#sms-captcha').classList.add('hidden');
+    smsSessionId = null;
+    toast('B 站登录成功');
+    await loadLoginStatus();
+  } catch (error) {
+    $('#sms-status').textContent = `短信登录失败：${error.message}`;
+  }
+}
+
+async function submitWebCookies(kind) {
+  const isWeb = kind === 'web';
+  const sessdata = (isWeb ? $('#web-sessdata').value : $('#webqr-sessdata').value).trim();
+  const token = (isWeb ? $('#web-bili-jct').value : $('#webqr-dede-user-id').value).trim();
+  const statusEl = isWeb ? $('#web-status') : $('#webqr-status');
+  if (!sessdata || !token) {
+    statusEl.textContent = isWeb ? '请输入 SESSDATA 和 bili_jct' : '请输入 SESSDATA 和 DedeUserID';
+    return;
+  }
+  statusEl.textContent = '登录中…';
+  try {
+    const body = isWeb
+      ? { sessdata, bili_jct: token }
+      : { sessdata, dede_user_id: token };
+    const data = await api('/v1/bilibili/login/web-cookies', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    statusEl.textContent = `登录成功，凭据已保存：${data.credential_file}`;
+    toast('B 站登录成功');
+    await loadLoginStatus();
+  } catch (error) {
+    statusEl.textContent = `登录失败：${error.message}`;
+  }
+}
+
 // ---------------- init ----------------
 $('#add-streamer').addEventListener('click', () => openStreamerDialog(null));
 $('#cancel-streamer').addEventListener('click', () => $('#streamer-dialog').close());
@@ -489,6 +688,18 @@ $('#toggle-logs').addEventListener('click', () => {
   $('#toggle-logs').textContent = logPaused ? '继续日志' : '暂停日志';
 });
 $('#save-settings').addEventListener('click', saveSettings);
+$('#refresh-login-status').addEventListener('click', () => loadLoginStatus().catch(showError));
+document.querySelectorAll('#login-tabs [data-login-tab]').forEach((button) => {
+  button.addEventListener('click', () => switchLoginTab(button.dataset.loginTab));
+});
+$('#qr-start').addEventListener('click', () => startQrLogin('qr'));
+$('#browser-start').addEventListener('click', () => startQrLogin('browser'));
+$('#password-submit').addEventListener('click', submitPasswordLogin);
+$('#sms-send').addEventListener('click', smsSend);
+$('#sms-captcha-submit').addEventListener('click', smsSubmitCaptcha);
+$('#sms-login').addEventListener('click', smsSubmitLogin);
+$('#web-submit').addEventListener('click', () => submitWebCookies('web'));
+$('#webqr-submit').addEventListener('click', () => submitWebCookies('webqr'));
 window.addEventListener('hashchange', route);
 if (!location.hash) location.hash = '#streamers';
 route();

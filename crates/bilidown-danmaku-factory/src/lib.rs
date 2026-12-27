@@ -1,4 +1,4 @@
-//! Safe Rust XML → ASS conversion, preserving the DanmakuFactory layout.
+//! Safe Rust XML -> ASS conversion, preserving the DanmakuFactory layout.
 //!
 //! Conversion blocks the calling thread. Reader/writer conversion avoids XML
 //! and ASS staging files; sorting and collision layout retain the comment pool.

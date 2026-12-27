@@ -1,4 +1,5 @@
 pub mod api;
+pub mod bili_login;
 pub mod config;
 pub mod danmaku_ass;
 pub mod db;

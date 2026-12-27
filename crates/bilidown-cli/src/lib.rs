@@ -83,6 +83,7 @@ pub async fn serve(
         client: StatelessClient::default(),
         log_handle: Some(log_handle),
         system,
+        login: Arc::new(crate::server::bili_login::LoginManager::default()),
     };
 
     let streamers: Vec<LiveStreamer> = services::list_streamers(&state.pool)

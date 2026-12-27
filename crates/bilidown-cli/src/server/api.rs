@@ -28,17 +28,20 @@ impl ApiError {
             message: message.into(),
         }
     }
-    fn bad_request(message: impl Into<String>) -> Self {
+    pub(crate) fn bad_request(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, message)
     }
-    fn not_found(message: impl Into<String>) -> Self {
+    pub(crate) fn not_found(message: impl Into<String>) -> Self {
         Self::new(StatusCode::NOT_FOUND, message)
     }
     fn conflict(message: impl Into<String>) -> Self {
         Self::new(StatusCode::CONFLICT, message)
     }
-    fn internal(message: impl Into<String>) -> Self {
+    pub(crate) fn internal(message: impl Into<String>) -> Self {
         Self::new(StatusCode::INTERNAL_SERVER_ERROR, message)
+    }
+    pub(crate) fn bad_gateway(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_GATEWAY, message)
     }
 }
 
@@ -73,6 +76,38 @@ pub fn router(state: ServiceRegister) -> Router {
         .route("/v1/segments/{id}/ass", post(regenerate_ass))
         .route("/v1/system-stats", get(system_stats))
         .route("/v1/ws/logs", get(crate::server::logs::ws_logs))
+        .route(
+            "/v1/bilibili/login/status",
+            get(crate::server::bili_login::login_status),
+        )
+        .route(
+            "/v1/bilibili/login/qrcode",
+            post(crate::server::bili_login::start_qr_login),
+        )
+        .route(
+            "/v1/bilibili/login/qrcode/{id}",
+            get(crate::server::bili_login::qr_login_status),
+        )
+        .route(
+            "/v1/bilibili/login/password",
+            post(crate::server::bili_login::password_login),
+        )
+        .route(
+            "/v1/bilibili/login/web-cookies",
+            post(crate::server::bili_login::web_cookies_login),
+        )
+        .route(
+            "/v1/bilibili/login/sms/start",
+            post(crate::server::bili_login::sms_start),
+        )
+        .route(
+            "/v1/bilibili/login/sms/{id}/recaptcha",
+            post(crate::server::bili_login::sms_recaptcha),
+        )
+        .route(
+            "/v1/bilibili/login/sms/{id}/login",
+            post(crate::server::bili_login::sms_login),
+        )
         .fallback(crate::server::spa::static_handler)
         .with_state(state)
 }

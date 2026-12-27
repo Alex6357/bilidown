@@ -13,6 +13,7 @@
       <a href="#streamers" data-page="streamers">直播间</a>
       <a href="#sessions" data-page="sessions">录制文件</a>
       <a href="#logs" data-page="logs">日志与状态</a>
+      <a href="#login" data-page="login">B站登录</a>
       <a href="#settings" data-page="settings">设置</a>
     </nav>
   </header>
@@ -31,6 +32,76 @@
       <div class="page-head"><h2>日志与状态</h2><button id="toggle-logs">暂停日志</button></div>
       <div id="stats-panel" class="cards"></div>
       <pre id="log-viewer" class="log-viewer"></pre>
+    </section>
+    <section id="page-login" class="page hidden">
+      <div class="page-head"><h2>B 站登录</h2><button class="secondary" id="refresh-login-status">刷新登录状态</button></div>
+      <p id="login-status" class="summary"></p>
+      <div class="login-tabs" id="login-tabs">
+        <button class="secondary active" data-login-tab="qr">扫码登录</button>
+        <button class="secondary" data-login-tab="browser">浏览器登录</button>
+        <button class="secondary" data-login-tab="password">账号密码</button>
+        <button class="secondary" data-login-tab="sms">短信登录</button>
+        <button class="secondary" data-login-tab="web">网页Cookie登录1</button>
+        <button class="secondary" data-login-tab="webqr">网页Cookie登录2</button>
+      </div>
+      <div class="login-panel" id="login-panel-qr">
+        <p class="small">使用 B 站 App 扫码并确认，成功后凭据会自动写入 cookies.json。</p>
+        <button id="qr-start">生成登录二维码</button>
+        <div id="qr-result" class="qr-result hidden">
+          <div id="qr-svg" class="qr-svg"></div>
+          <div class="small">登录链接：<a id="qr-link" href="#" target="_blank" rel="noopener noreferrer"></a></div>
+          <p id="qr-status" class="status-text"></p>
+        </div>
+      </div>
+      <div class="login-panel hidden" id="login-panel-browser">
+        <p class="small">生成 B 站登录链接并在浏览器中打开完成登录；后台会自动轮询状态并保存凭据。</p>
+        <button id="browser-start">生成登录链接</button>
+        <div id="browser-result" class="qr-result hidden">
+          <p><a id="browser-link" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+          <p id="browser-status" class="status-text"></p>
+        </div>
+      </div>
+      <div class="login-panel hidden" id="login-panel-password">
+        <p class="small">使用 B 站账号密码登录（可能触发风控验证，失败时建议使用扫码登录）。</p>
+        <label>账号<input id="login-username" autocomplete="username"></label>
+        <label>密码<input id="login-password" type="password" autocomplete="current-password"></label>
+        <button id="password-submit">登录</button>
+        <p id="password-status" class="status-text"></p>
+      </div>
+      <div class="login-panel hidden" id="login-panel-sms">
+        <p class="small">短信验证码登录；如触发滑块验证，请打开链接完成验证后填写 challenge 与 validate。</p>
+        <div class="login-inline">
+          <label>国家代码<input id="sms-country" type="number" value="86"></label>
+          <label>手机号<input id="sms-phone" type="text" inputmode="numeric"></label>
+        </div>
+        <button id="sms-send">发送验证码</button>
+        <div id="sms-captcha" class="hidden">
+          <p class="small">打开滑块验证链接：<a id="sms-recaptcha-link" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+          <p class="small">完成滑动验证后，从 get.php 响应复制 challenge，从 ajax.php 响应复制 validate。</p>
+          <label>challenge<input id="sms-challenge"></label>
+          <label>validate<input id="sms-validate"></label>
+          <button id="sms-captcha-submit">提交验证并发送验证码</button>
+        </div>
+        <div id="sms-code-wrap" class="hidden">
+          <label>短信验证码<input id="sms-code" type="text" inputmode="numeric"></label>
+          <button id="sms-login">登录</button>
+        </div>
+        <p id="sms-status" class="status-text"></p>
+      </div>
+      <div class="login-panel hidden" id="login-panel-web">
+        <p class="small">从浏览器 Cookie 中复制 SESSDATA 和 bili_jct。</p>
+        <label>SESSDATA<input id="web-sessdata" autocomplete="off"></label>
+        <label>bili_jct<input id="web-bili-jct" autocomplete="off"></label>
+        <button id="web-submit">登录</button>
+        <p id="web-status" class="status-text"></p>
+      </div>
+      <div class="login-panel hidden" id="login-panel-webqr">
+        <p class="small">从浏览器 Cookie 中复制 SESSDATA 和 DedeUserID。</p>
+        <label>SESSDATA<input id="webqr-sessdata" autocomplete="off"></label>
+        <label>DedeUserID<input id="webqr-dede-user-id" autocomplete="off"></label>
+        <button id="webqr-submit">登录</button>
+        <p id="webqr-status" class="status-text"></p>
+      </div>
     </section>
     <section id="page-settings" class="page hidden">
       <div class="page-head"><h2>全局设置</h2><button id="save-settings">保存设置</button></div>

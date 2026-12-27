@@ -1,3 +1,4 @@
+use crate::server::bili_login::LoginManager;
 use crate::server::config::Config;
 use crate::server::db::ConnectionPool;
 use crate::server::monitor::DownloadManager;
@@ -18,4 +19,5 @@ pub struct ServiceRegister {
     pub client: StatelessClient,
     pub log_handle: Option<LogHandle>,
     pub system: Arc<SystemMonitor>,
+    pub login: Arc<LoginManager>,
 }
