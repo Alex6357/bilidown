@@ -163,7 +163,9 @@ impl WbiSigner {
             .json()
             .await?;
 
-        if resp.code != 0 {
+        // `nav` reports -101 (not logged in) for anonymous requests while still
+        // returning the wbi_img keys needed to sign public APIs such as getDanmuInfo.
+        if resp.code != 0 && resp.code != -101 {
             let msg = if resp.message.is_empty() {
                 "unknown"
             } else {
@@ -172,7 +174,21 @@ impl WbiSigner {
             return Err(format!("Bilibili nav API returned code {}: {}", resp.code, msg).into());
         }
 
-        let data = resp.data.ok_or("Missing data in Bilibili nav response")?;
+        let data = match resp.data {
+            Some(data) => data,
+            None => {
+                return Err(format!(
+                    "Bilibili nav API returned code {}: {} (missing data)",
+                    resp.code,
+                    if resp.message.is_empty() {
+                        "unknown"
+                    } else {
+                        resp.message.as_str()
+                    }
+                )
+                .into());
+            }
+        };
         let img = Self::extract_key(&data.wbi_img.img_url).ok_or("Failed to extract img key")?;
         let sub = Self::extract_key(&data.wbi_img.sub_url).ok_or("Failed to extract sub key")?;
 
@@ -356,6 +372,27 @@ mod tests {
             "expired WBI key must be refreshed"
         );
 
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn wbi_signer_accepts_anonymous_nav_keys() {
+        let anonymous_body = r#"{"code":-101,"message":"not logged in","data":{"isLogin":false,"wbi_img":{"img_url":"https://i0.hdslb.com/bfs/wbi/0123456789abcdef0123456789abcdef.png","sub_url":"https://i0.hdslb.com/bfs/wbi/fedcba9876543210fedcba9876543210.png"}}}"#;
+        let (nav_url, hits, server) =
+            spawn_nav_server(move |_| (200, anonymous_body.to_string())).await;
+        let signer = WbiSigner::with_endpoint_and_ttl(
+            shared_http_client().clone(),
+            nav_url,
+            Duration::from_secs(3600),
+        );
+        let mut params = BTreeMap::new();
+        params.insert("id".to_string(), "14928327".to_string());
+        signer
+            .sign(&mut params, &HeaderMap::new())
+            .await
+            .expect("anonymous nav response with wbi_img should be usable");
+        assert_eq!(params.get("w_rid").map(String::len), Some(32));
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
         server.abort();
     }
 
