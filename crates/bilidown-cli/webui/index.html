@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>bilidown</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">bilidown</div>
+    <nav id="nav">
+      <a href="#streamers" data-page="streamers">直播间</a>
+      <a href="#sessions" data-page="sessions">录制文件</a>
+      <a href="#logs" data-page="logs">日志与状态</a>
+      <a href="#settings" data-page="settings">设置</a>
+    </nav>
+  </header>
+  <main>
+    <section id="page-streamers" class="page">
+      <div class="page-head"><h2>直播间</h2><button id="add-streamer">新增直播间</button></div>
+      <div id="overview" class="summary"></div>
+      <div id="streamers-list"></div>
+    </section>
+    <section id="page-sessions" class="page hidden">
+      <div class="page-head"><h2>录制文件</h2><button id="refresh-sessions">刷新</button></div>
+      <div id="sessions-list"></div>
+      <div id="session-detail" class="hidden"></div>
+    </section>
+    <section id="page-logs" class="page hidden">
+      <div class="page-head"><h2>日志与状态</h2><button id="toggle-logs">暂停日志</button></div>
+      <div id="stats-panel" class="cards"></div>
+      <pre id="log-viewer" class="log-viewer"></pre>
+    </section>
+    <section id="page-settings" class="page hidden">
+      <div class="page-head"><h2>全局设置</h2><button id="save-settings">保存设置</button></div>
+      <p id="settings-status" class="status-text"></p>
+      <form id="settings-form" class="settings-grid"></form>
+    </section>
+  </main>
+  <dialog id="streamer-dialog">
+    <form method="dialog" id="streamer-form" class="dialog-form">
+      <h3 id="streamer-dialog-title">新增直播间</h3>
+      <input type="hidden" id="sf-id">
+      <label>直播间地址<input id="sf-url" required placeholder="https://live.bilibili.com/12345"></label>
+      <label>备注名<input id="sf-remark" placeholder="主播名"></label>
+      <label>文件名前缀<input id="sf-prefix" placeholder="可选"></label>
+      <label>格式<input id="sf-format" placeholder="flv / ts / mp4（可选）"></label>
+      <label>ffmpeg 参数（JSON 数组，可选）<textarea id="sf-opt-args" rows="2" placeholder='["-ss","00:00:16"]'></textarea></label>
+      <label>房间覆盖设置 override（JSON 对象，可选）<textarea id="sf-override" rows="3" placeholder='{"bili_qn":10000,"bilibili_danmaku":true}'></textarea></label>
+      <label>preprocessor（JSON 数组）<textarea id="sf-pre" rows="2"></textarea></label>
+      <label>segment_processor（JSON 数组）<textarea id="sf-seg" rows="2"></textarea></label>
+      <label>downloaded_processor（JSON 数组）<textarea id="sf-downloaded" rows="2"></textarea></label>
+      <label>postprocessor（JSON 数组）<textarea id="sf-post" rows="2"></textarea></label>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-streamer">取消</button>
+        <button type="submit" id="submit-streamer">保存</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

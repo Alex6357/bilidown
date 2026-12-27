@@ -1,0 +1,16 @@
+[package]
+name = "bilidown-danmaku-factory"
+version.workspace = true
+edition.workspace = true
+description = "Safe native Rust XML to ASS danmaku conversion"
+license = "MIT"
+repository.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+quick-xml = { workspace = true }
+tempfile = "3.14"
+
+[dev-dependencies]
+serde_json = { workspace = true }
+libc = "0.2"

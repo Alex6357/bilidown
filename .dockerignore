@@ -1,0 +1,12 @@
+target/
+.git/
+.commandcode/
+tmp-smoke/
+tmp_*.ps1
+check.log
+test-*.log
+data/
+ds_update.log
+download.log
+cookies.json
+qrcode.png

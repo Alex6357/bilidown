@@ -1,0 +1,40 @@
+[package]
+name = "bilidown-core"
+version.workspace = true
+edition.workspace = true
+description = "Bilibili live stream parsing, credentials and shared HTTP helpers for bilidown."
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_urlencoded = { workspace = true }
+reqwest_cookie_store = "0.10.0"
+tokio = { workspace = true }
+tracing = { workspace = true }
+rsa = "0.9.8"
+base64 = "0.22"
+md-5 = "0.10.6"
+rand = { workspace = true }
+url = { workspace = true }
+thiserror = { workspace = true }
+cookie = "0.18.1"
+chrono = { workspace = true }
+regex = { workspace = true }
+async-trait = { workspace = true }
+reqwest = { workspace = true, features = ["charset", "http2", "brotli", "gzip", "json"] }
+reqwest-middleware = { version = "0.5", features = ["json"] }
+reqwest-retry = "0.9"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+urlencoding = "2.1"
+futures = { workspace = true }
+
+[dev-dependencies]
+tracing-subscriber = { workspace = true, features = ["env-filter"] }
+tempfile = "3.14"
+axum = "0.8"
+tokio = { workspace = true, features = ["test-util"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+reqwest = { workspace = true, features = ["rustls-no-provider", "system-proxy"] }
