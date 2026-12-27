@@ -94,8 +94,6 @@ impl ProcessTreeGuard {
             }
         }
     }
-
-    pub(crate) fn disarm(&mut self) {}
 }
 
 #[cfg(windows)]
@@ -143,10 +141,6 @@ impl ProcessTreeGuard {
             }
         }
     }
-
-    pub(crate) fn disarm(&mut self) {
-        self.pgid = None;
-    }
 }
 
 #[cfg(unix)]
@@ -167,5 +161,4 @@ impl ProcessTreeGuard {
     }
     pub(crate) fn attach(&mut self, _child: &tokio::process::Child) {}
     pub(crate) fn terminate(&mut self) {}
-    pub(crate) fn disarm(&mut self) {}
 }
